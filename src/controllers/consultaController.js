@@ -4,6 +4,7 @@ const { formatConsulta, situacaoRemedio } = require("../config/format");
 const { hoje, dataValida, horaValida, calcularIdade } = require("../config/datas");
 const User = require("../models/User");
 const { idValido, buscaPorTexto } = require("../config/vinculos");
+const { instante } = require("./agendamentoController");
  
 const CAMPOS_ANAMNESE = ["queixa_principal", "sintomas", "inicio_sintomas"];
 const SEM_AVISO = { aviso_troca: false, troca_data_anterior: "", troca_horario_anterior: "" };
@@ -147,6 +148,14 @@ async function create(req, res) {
   }
   if (data_consulta < hoje()) {
     return res.status(400).json({ message: "Não é possível criar consulta em uma data que já passou." });
+  }
+ 
+  const agora = new Date();
+  const vencidos = horarios.filter((horario_consulta) =>
+    instante({ data_consulta, horario_consulta }) <= agora
+  );
+  if (vencidos.length) {
+    return res.status(400).json({ message: `Horários que já passaram: ${vencidos.join(", ")}.` });
   }
  
   const existentes = await Appointment.find({ medico: req.user.id, data_consulta, horario_consulta: { $in: horarios } });
