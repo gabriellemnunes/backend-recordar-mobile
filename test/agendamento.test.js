@@ -52,6 +52,22 @@ test('lista disponÃ­veis e filtra pela recomendaÃ§Ã£o salva', async () => 
   const r = await request(app).get(`/api/consultas/disponiveis?id_pre_triagem=${triage._id}`).set('Authorization', token);
   assert.equal(r.status, 200); assert.equal(r.body.length, 1); assert.equal(r.body[0].nome_especialidade, 'Cardiologia');
 });
+test('horário futuro de hoje aparece nas duas buscas quando clínica e especialidade conferem', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-06T20:10:00Z') });
+  const outraClinica = await Clinic.create({ nome_clinica: 'Segunda clínica de teste' });
+  m.clinicas.push(outraClinica._id);
+  await m.save();
+  const response = await request(app).post('/api/consultas').set('Authorization', auth(m))
+    .send({ id_clinica: outraClinica.id, data_consulta: '2026-12-06', horarios: ['18:00'] });
+  assert.equal(response.status, 201);
+  await newSlot('13:00', { data_consulta: '2026-12-06', clinica: outraClinica.id });
+  for (const filtro of [{}, { id_pre_triagem: triage.id }]) {
+    const lista = await request(app).get('/api/consultas/disponiveis')
+      .query({ data: '2026-12-06', ...filtro }).set('Authorization', token);
+    assert.equal(lista.status, 200);
+    assert.deepEqual(lista.body.map(c => [c.id_clinica, c.horario_consulta]), [[outraClinica.id, '18:00']]);
+  }
+});
 test('agenda com prÃ©-triagem e retorna vÃ­nculo ao paciente', async () => {
   const r = await put(slot.id, 'agendar', { id_pre_triagem: triage.id });
   assert.equal(r.status, 200); assert.equal(r.body.id_pre_triagem, triage.id);
