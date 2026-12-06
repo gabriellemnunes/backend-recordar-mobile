@@ -41,6 +41,13 @@ beforeEach(async () => {
   triage = await PreTriage.create({ paciente: p._id, especialidades: [specialty._id], resumo: 'Motivo coletado pela IA', urgencia: false, concluida: true });
   slot = await newSlot();
 });
+test('lista horários válidos mesmo com um registro legado inválido', async () => {
+  await newSlot('9:00');
+  const r = await request(app).get('/api/consultas/disponiveis').set('Authorization', token);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.map(c => c.id), [slot.id]);
+});
+
 test('lista disponÃ­veis e filtra pela recomendaÃ§Ã£o salva', async () => {
   const r = await request(app).get(`/api/consultas/disponiveis?id_pre_triagem=${triage._id}`).set('Authorization', token);
   assert.equal(r.status, 200); assert.equal(r.body.length, 1); assert.equal(r.body[0].nome_especialidade, 'Cardiologia');

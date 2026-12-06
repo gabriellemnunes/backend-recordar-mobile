@@ -148,7 +148,9 @@ async function disponiveis(req, res) {
   const ocupadas = await Appointment.find({ paciente: req.user.id, status: 'agendada',
     ...(atual ? { _id: { $ne: atual._id } } : {}), data_consulta: { $gte: hoje() } })
     .select('medico data_consulta horario_consulta');
-  res.json(consultas.filter(c => instante(c) > new Date() && c.clinica &&
+  const agora = new Date();
+  res.json(consultas.filter(c => c.clinica && dataValida(c.data_consulta) &&
+    horaValida(c.horario_consulta) && instante(c) > agora &&
     !ocupadas.some(o => o.data_consulta === c.data_consulta &&
       (o.horario_consulta === c.horario_consulta || String(o.medico) === String(c.medico?._id))) &&
     medicos.find(m => String(m._id) === String(c.medico?._id))?.clinicas.some(id => String(id) === String(c.clinica._id)))
